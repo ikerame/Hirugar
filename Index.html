@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Gestión de Reservas de Espacios</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 3px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased">
+    <div id="app" class="min-h-screen flex flex-col lg:flex-row">
+        
+        <aside class="w-full lg:w-80 bg-white border-b lg:border-b-0 lg:border-r border-slate-200 p-6 flex flex-col gap-6 flex-shrink-0">
+            <div>
+                <h1 class="text-xl font-bold text-slate-900 flex items-center gap-2">
+                    <i data-lucide="calendar-range" class="text-indigo-600"></i>
+                    Gestor de Espacios
+                </h1>
+                <p class="text-xs text-slate-500 mt-1">Control de ocupación por horas</p>
+            </div>
+
+            <div class="border-t border-slate-100 pt-4">
+                <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-2">Seleccionar Espacio</label>
+                <div class="grid grid-cols-2 gap-2" id="space-selector">
+                    </div>
+            </div>
+
+            <div class="border-t border-slate-100 pt-4 flex-1 flex flex-col min-h-[300px]">
+                <div class="flex items-center justify-between mb-3">
+                    <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider">Usuarios y Colores</label>
+                    <span id="user-count" class="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full font-medium">0</span>
+                </div>
+                
+                <div id="users-list" class="space-y-2 max-h-60 lg:max-h-[calc(100vh-450px)] overflow-y-auto pr-1 custom-scrollbar flex-1">
+                    </div>
+
+                <form id="add-user-form" class="mt-4 pt-4 border-t border-slate-100 space-y-2">
+                    <div class="flex gap-2">
+                        <input type="text" id="new-user-name" placeholder="Nuevo usuario..." required
+                            class="flex-1 px-3 py-1.5 border border-slate-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                        <input type="color" id="new-user-color" value="#6366f1"
+                            class="w-9 h-9 p-0 border border-slate-300 rounded-md cursor-pointer bg-transparent">
+                    </div>
+                    <button type="submit" class="w-full bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium py-2 px-3 rounded-md transition-colors flex items-center justify-center gap-1">
+                        <i data-lucide="plus" class="w-3.5 h-3.5"></i> Añadir Usuario
+                    </button>
+                </form>
+            </div>
+            
+            <div class="text-[10px] text-slate-400 text-center border-t border-slate-100 pt-2">
+                Persistencia activa en LocalStorage
+            </div>
+        </aside>
+
+        <main class="flex-1 p-4 lg:p-8 flex flex-col gap-6 overflow-x-hidden">
+            
+            <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div class="flex items-center gap-4">
+                    <button id="prev-month" class="p-2 hover:bg-slate-100 rounded-full transition-colors">
+                        <i data-lucide="chevron-left" class="w-5 h-5 text-slate-600"></i>
+                    </button>
+                    <h2 id="current-month-year" class="text-lg font-bold text-slate-900 min-w-[150px] text-center sm:text-left capitalize">
+                        </h2>
+                    <button id="next-month" class="p-2 hover:bg-slate-100 rounded-full transition-colors">
+                        <i data-lucide="chevron-right" class="w-5 h-5 text-slate-600"></i>
+                    </button>
+                </div>
+                <button id="btn-today" class="px-3 py-1.5 border border-slate-300 hover:bg-slate-50 text-sm font-medium rounded-md text-slate-700 transition-colors self-start sm:self-auto">
+                    Hoy
+                </button>
+            </div>
+
+            <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden flex-1 flex flex-col">
+                <div class="grid grid-cols-7 border-b border-slate-200 bg-slate-50 text-center text-xs font-semibold text-slate-500 uppercase tracking-wider py-3">
+                    <div>Lun</div>
+                    <div>Mar</div>
+                    <div>Mié</div>
+                    <div>Jue</div>
+                    <div>Vie</div>
+                    <div>Sáb</div>
+                    <div>Dom</div>
+                </div>
+                <div id="calendar-grid" class="grid grid-cols-7 flex-1 divide-x divide-y divide-slate-100 min-h-[500px]">
+                    </div>
+            </div>
+        </main>
+    </div>
+
+    <div id="booking-modal" class="fixed inset-0 bg-slate-900/40 backdrop-blur-sm hidden z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-xl shadow-xl border border-slate-200 w-full max-w-xl flex flex-col max-h-[90vh]">
+            <div class="p-4 border-b border-slate-100 flex items-center justify-between bg-slate-50 rounded-t-xl">
+                <div>
+                    <h3 id="modal-date-title" class="font-bold text-slate-900 text-base">Planificación del Día</h3>
+                    <p id="modal-space-subtitle" class="text-xs text-indigo-600 font-medium mt-0.5"></p>
+                </div>
+                <button id="close-modal" class="p-1.5 hover:bg-slate-200 text-slate-400 hover:text-slate-600 rounded-full transition-colors">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="p-4 overflow-y-auto custom-scrollbar flex-1 space-y-3" id="modal-hours-container">
+                </div>
+
+            <div class="p-4 border-t border-slate-100 bg-slate-50 rounded-b-xl flex justify-end">
+                <button id="close-modal-footer" class="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 text-sm font-medium rounded-md transition-colors">
+                    Cerrar ventana
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- BASE DE DATOS LOCAL (LocalStorage) ---
+        const DB = {
+            getUsers() {
+                const defaultUsers = [
+                    { id: 'u1', name: 'Ion', color: '#3b82f6' },
+                    { id: 'u2', name: 'Álvaro', color: '#ef4444' },
+                    { id: 'u3', name: 'Eider', color: '#10b981' },
+                    { id: 'u4', name: 'Ane', color: '#f59e0b' },
+                    { id: 'u5', name: 'Sara', color: '#8b5cf6' },
+                    { id: 'u6', name: 'Aitor', color: '#ec4899' },
+                    { id: 'u7', name: 'Nahikari', color: '#06b6d4' },
+                    { id: 'u8', name: 'Iker', color: '#14b8a6' }
+                ];
+                const stored = localStorage.getItem('app_users');
+                if (!stored) {
+                    localStorage.setItem('app_users', JSON.stringify(defaultUsers));
+                    return defaultUsers;
+                }
+                return JSON.parse(stored);
+            },
+            saveUsers(users) {
+                localStorage.setItem('app_users', JSON.stringify(users));
+            },
+            getBookings() {
+                const stored = localStorage.getItem('app_bookings');
+                return stored ? JSON.parse(stored) : {};
+            },
+            saveBookings(bookings) {
+                localStorage.setItem('app_bookings', JSON.stringify(bookings));
+            }
+        };
+
+        // --- ESTADO GLOBAL DE LA APLICACIÓN ---
+        const spaces = ['Sala de Familias', 'Despacho'];
+        let currentSpace = spaces[0];
+        let currentDate = new Date();
+        let selectedDayKey = null; // Guardará la fecha en formato YYYY-MM-DD para el modal
+
+        // Horario comercial desglosado: 08:00 a 20:00
+        const operatingHours = Array.from({ length: 13 }, (_, i) => {
+            const h = i + 8;
+            return `${h.toString().padStart(2, '0')}:00`;
+        });
+
+        // --- INICIALIZACIÓN DE ICONOS ---
+        function initIcons() {
+            lucide.createIcons();
+        }
+
+        // --- RENDERIZADO DE COMPONENTES ---
+
+        // Selector de Espacios
+        function renderSpaceSelector() {
+            const container = document.getElementById('space-selector');
+            container.innerHTML = '';
+            spaces.forEach(space => {
+                const btn = document.createElement('button');
+                btn.className = `px-3 py-2 text-xs font-semibold rounded-lg border transition-all text-center ${
+                    currentSpace === space 
+                        ? 'bg-indigo-50 border-indigo-500 text-indigo-700 shadow-sm' 
+                        : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                }`;
+                btn.innerText = space;
+                btn.onclick = () => {
+                    currentSpace = space;
+                    renderSpaceSelector();
+                    renderCalendar();
+                };
+                container.appendChild(btn);
+            });
+        }
+
+        // Listado de Usuarios
+        function renderUsersList() {
+            const users = DB.getUsers();
+            const container = document.getElementById('users-list');
+            document.getElementById('user-count').innerText = users.length;
+            container.innerHTML = '';
+
+            users.forEach(user => {
+                const row = document.createElement('div');
+                row.className = "flex items-center justify-between p-2 rounded-lg bg-slate-50 border border-slate-100 hover:border-slate-200 transition-colors";
+                
+                row.innerHTML = `
+                    <div class="flex items-center gap-2 overflow-hidden">
+                        <span class="w-3.5 h-3.5 rounded-full flex-shrink-0" style="background-color: ${user.color}"></span>
+                        <span class="text-sm font-medium text-slate-700 truncate">${user.name}</span>
+                    </div>
+                    <button class="text-slate-400 hover:text-red-500 p-0.5 rounded transition-colors" title="Eliminar usuario" data-id="${user.id}">
+                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                    </button>
+                `;
+
+                row.querySelector('button').onclick = (e) => {
+                    deleteUser(user.id);
+                };
+
+                container.appendChild(row);
+            });
+            initIcons();
+        }
+
+        // Calendario Mensual
+        function renderCalendar() {
+            const grid = document.getElementById('calendar-grid');
+            grid.innerHTML = '';
+
+            const year = currentDate.getFullYear();
+            const month = currentDate.getMonth();
+
+            // Configuración de cabecera de mes
+            const monthNames = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+            document.getElementById('current-month-year').innerText = `${monthNames[month]} ${year}`;
+
+            // Calcular días del mes
+            const firstDayIndex = new Date(year, month, 1).getDay();
+            // Ajustar para que la semana empiece en Lunes (0: Dom, 1: Lun -> transformar a 0: Lun, 6: Dom)
+            const startOffset = firstDayIndex === 0 ? 6 : firstDayIndex - 1;
+            const totalDays = new Date(year, month + 1, 0).getDate();
+
+            const bookings = DB.getBookings();
+            const users = DB.getUsers();
+
+            // Rellenar días vacíos del mes anterior
+            for (let i = 0; i < startOffset; i++) {
+                const placeholder = document.createElement('div');
+                placeholder.className = "bg-slate-50/50 p-2 min-h-[90px] border border-slate-100 opacity-40";
+                grid.appendChild(placeholder);
+            }
+
+            // Rellenar días del mes actual
+            const today = new Date();
+            for (let day = 1; day <= totalDays; day++) {
+                const cellDate = new Date(year, month, day);
+                const dateKey = `${year}-${(month + 1).toString().padStart(2, '0')}-${day.toString().padStart(2, '0')}`;
+                
+                const cell = document.createElement('div');
+                const isToday = today.getDate() === day && today.getMonth() === month && today.getFullYear() === year;
+                
+                cell.className = `p-2 min-h-[105px] bg-white border border-slate-100 flex flex-col gap-1 cursor-pointer hover:bg-indigo-50/30 transition-colors group relative ${
+                    isToday ? 'ring-2 ring-indigo-500 ring-inset z-10' : ''
+                }`;
+
+                cell.innerHTML = `
+                    <div class="flex justify-between items-center">
+                        <span class="text-sm font-semibold ${isToday ? 'text-indigo-600 font-bold' : 'text-slate-700'}">${day}</span>
+                        ${isToday ? '<span class="text-[9px] bg-indigo-600 text-white px-1.5 py-0.2 rounded-full font-medium">Hoy</span>' : ''}
+                    </div>
+                    <div class="space-y-1 flex-1 overflow-y-auto custom-scrollbar max-h-[70px] pr-0.5" id="summary-${dateKey}">
+                    </div>
+                `;
+
+                // Cargar mini-bloques de reserva agrupados por usuario para mejor visibilidad resumida
+                const daySummaryContainer = cell.querySelector(`#summary-${dateKey}`);
+                const dayBookings = bookings[dateKey]?.[currentSpace] || {};
+
+                // Agrupar horas reservadas por usuario en este día
+                const userHoursMap = {};
+                operatingHours.forEach(hour => {
+                    const userId = dayBookings[hour];
+                    if (userId) {
+                        if (!userHoursMap[userId]) userHoursMap[userId] = [];
+                        userHoursMap[userId].push(hour.split(':')[0]); // Solo la hora numérica
+                    }
+                });
+
+                Object.entries(userHoursMap).forEach(([userId, hours]) => {
+                    const user = users.find(u => u.id === userId);
+                    if (user) {
+                        const badge = document.createElement('div');
+                        badge.className = "text-[10px] text-white px-1.5 py-0.5 rounded font-medium truncate shadow-sm flex items-center justify-between";
+                        badge.style.backgroundColor = user.color;
+                        badge.innerHTML = `<span>${user.name}</span> <span class="opacity-75 text-[9px] ml-1">${hours.length}h</span>`;
+                        daySummaryContainer.appendChild(badge);
+                    }
+                });
+
+                cell.onclick = () => openBookingModal(dateKey, day, monthNames[month], year);
+                grid.appendChild(cell);
+            }
+        }
+
+        // Abrir Modal de Reservas por Hora
+        function openBookingModal(dateKey, dayNumber, monthName, year) {
+            selectedDayKey = dateKey;
+            document.getElementById('modal-date-title').innerText = `Reservas: ${dayNumber} de ${monthName} de ${year}`;
+            document.getElementById('modal-space-subtitle').innerText = `Espacio: ${currentSpace}`;
+
+            const container = document.getElementById('modal-hours-container');
+            container.innerHTML = '';
+
+            const bookings = DB.getBookings();
+            const users = DB.getUsers();
+            const dayBookings = bookings[dateKey]?.[currentSpace] || {};
+
+            operatingHours.forEach(hour => {
+                const activeUserId = dayBookings[hour];
+                const row = document.createElement('div');
+                row.className = "flex flex-col sm:flex-row sm:items-center justify-between p-3 border border-slate-100 rounded-lg bg-slate-50 gap-3";
+
+                // Columna Hora
+                let hourStructure = `
+                    <div class="flex items-center gap-2 flex-shrink-0">
+                        <i data-lucide="clock" class="w-4 h-4 text-slate-400"></i>
+                        <span class="text-sm font-semibold text-slate-700">${hour}</span>
+                    </div>
+                `;
+
+                // Columna Selector de asignación
+                let selectOptions = `<option value="">-- Disponible / Libre --</option>`;
+                users.forEach(user => {
+                    selectOptions += `<option value="${user.id}" ${activeUserId === user.id ? 'selected' : ''}>${user.name}</option>`;
+                });
+
+                const selectedUserObj = users.find(u => u.id === activeUserId);
+                const bgIndicatorStyle = selectedUserObj ? `style="border-left: 4px solid ${selectedUserObj.color}; background-color: white;"` : '';
+
+                row.innerHTML = `
+                    ${hourStructure}
+                    <div class="flex-1 flex items-center gap-3 w-full sm:w-auto">
+                        <select class="flex-1 min-w-[150px] px-3 py-1.5 border border-slate-300 rounded-md text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500" data-hour="${hour}">
+                            ${selectOptions}
+                        </select>
+                    </div>
+                `;
+
+                if (selectedUserObj) {
+                    row.className = "flex flex-col sm:flex-row sm:items-center justify-between p-3 border border-slate-200 rounded-lg gap-3 transition-colors shadow-sm";
+                    row.setAttribute('style', `border-left: 4px solid ${selectedUserObj.color}; bg-white`);
+                }
+
+                // Evento cambio de reserva por hora
+                row.querySelector('select').onchange = (e) => {
+                    updateHourBooking(hour, e.target.value);
+                    // Refrescar el elemento fila para cambiar el color del borde instantáneamente sin cerrar el modal
+                    openBookingModal(dateKey, dayNumber, monthName, year);
+                };
+
+                container.appendChild(row);
+            });
+
+            initIcons();
+            document.getElementById('booking-modal').classList.remove('hidden');
+        }
+
+        // --- ACCIONES DE DATOS ---
+
+        // Añadir nuevo usuario
+        document.getElementById('add-user-form').onsubmit = (e) => {
+            e.preventDefault();
+            const nameInput = document.getElementById('new-user-name');
+            const colorInput = document.getElementById('new-user-color');
+            
+            const name = nameInput.value.trim();
+            if (!name) return;
+
+            const users = DB.getUsers();
+            
+            // Validar nombres duplicados
+            if (users.some(u => u.name.toLowerCase() === name.toLowerCase())) {
+                alert('Este nombre de usuario ya existe.');
+                return;
+            }
+
+            const newUser = {
+                id: 'u_' + Date.now(),
+                name: name,
+                color: colorInput.value
+            };
+
+            users.push(newUser);
+            DB.saveUsers(users);
+            
+            nameInput.value = '';
+            // Color aleatorio para la siguiente inserción rápida
+            colorInput.value = '#' + Math.floor(Math.random()*16777215).toString(16).padStart(6, '0');
+
+            renderUsersList();
+            renderCalendar();
+        };
+
+        // Eliminar Usuario
+        function deleteUser(userId) {
+            let users = DB.getUsers();
+            const user = users.find(u => u.id === userId);
+            if (!user) return;
+
+            if (confirm(`¿Estás seguro de que deseas eliminar a ${user.name}? Se perderán todas sus reservas vinculadas.`)) {
+                // Filtrar de la lista de usuarios
+                users = users.filter(u => u.id !== userId);
+                DB.saveUsers(users);
+
+                // Limpiar sus reservas de la base de datos
+                const bookings = DB.getBookings();
+                Object.keys(bookings).forEach(dateKey => {
+                    spaces.forEach(space => {
+                        if (bookings[dateKey]?.[space]) {
+                            Object.keys(bookings[dateKey][space]).forEach(hour => {
+                                if (bookings[dateKey][space][hour] === userId) {
+                                    delete bookings[dateKey][space][hour];
+                                }
+                            });
+                        }
+                    });
+                });
+                DB.saveBookings(bookings);
+
+                renderUsersList();
+                renderCalendar();
+            }
+        }
+
+        // Guardar o modificar celda de hora reservada
+        function updateHourBooking(hour, userId) {
+            if (!selectedDayKey) return;
+            const bookings = DB.getBookings();
+
+            if (!bookings[selectedDayKey]) bookings[selectedDayKey] = {};
+            if (!bookings[selectedDayKey][currentSpace]) bookings[selectedDayKey][currentSpace] = {};
+
+            if (userId === "") {
+                // Liberar la hora
+                delete bookings[selectedDayKey][currentSpace][hour];
+                // Limpieza de nodos vacíos en el objeto
+                if (Object.keys(bookings[selectedDayKey][currentSpace]).length === 0) {
+                    delete bookings[selectedDayKey][currentSpace];
+                }
+                if (Object.keys(bookings[selectedDayKey]).length === 0) {
+                    delete bookings[selectedDayKey];
+                }
+            } else {
+                // Asignar (garantiza que no se duplica porque pisa la clave de la hora en este espacio)
+                bookings[selectedDayKey][currentSpace][hour] = userId;
+            }
+
+            DB.saveBookings(bookings);
+            renderCalendar(); // Actualizar la vista del calendario en segundo plano
+        }
+
+        // --- CONTROLADORES DE EVENTOS DE NAVEGACIÓN ---
+        document.getElementById('prev-month').onclick = () => {
+            currentDate.setMonth(currentDate.getMonth() - 1);
+            renderCalendar();
+        };
+
+        document.getElementById('next-month').onclick = () => {
+            currentDate.setMonth(currentDate.getMonth() + 1);
+            renderCalendar();
+        };
+
+        document.getElementById('btn-today').onclick = () => {
+            currentDate = new Date();
+            renderCalendar();
+        };
+
+        // Cerrar Modal
+        function closeModal() {
+            document.getElementById('booking-modal').classList.add('hidden');
+            selectedDayKey = null;
+        }
+
+        document.getElementById('close-modal').onclick = closeModal;
+        document.getElementById('close-modal-footer').onclick = closeModal;
+        
+        // Cerrar modal haciendo clic fuera de la caja
+        document.getElementById('booking-modal').onclick = (e) => {
+            if (e.target === document.getElementById('booking-modal')) closeModal();
+        };
+
+
+        // --- CARGA INICIAL ---
+        window.onload = () => {
+            renderSpaceSelector();
+            renderUsersList();
+            renderCalendar();
+        };
+    </script>
+</body>
+</html>
